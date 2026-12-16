@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>모두의 캘린더 프로토타입</title>
+<meta name="claude:search" content="모두의 캘린더 프로토타입 웹앱. 짧은 계획 스타일 테스트로 캘린더 유형을 추천받고, 데일리·위클리·먼슬리·방학 시간표 보기로 일정과 할 일을 관리하며, 색과 시간 눈금을 꾸미고 위젯 미리보기와 주간·월간 리캡 카드를 볼 수 있다. 아이보리 바탕에 유형별 색을 쓰는 모바일 앱 형태의 일정 관리 앱 목업.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F7F4EE,#1A1917);--card:light-dark(#fff,#262421);--ink:light-dark(#22201C,#F2EEE7);--sub:light-dark(#6B655C,#ABA396);--line:light-dark(#E6E0D6,#3A3732);--dark:#22201C;--k:#D9653B;--fs:1}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:calc(16px*var(--fs))/1.55 "Noto Sans KR",sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:0;border-radius:14px;padding:0 18px;background:var(--card);font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--k);outline-offset:2px}
+.pri{background:var(--k);color:#fff}
+.hide{display:none!important}
+h1,h2,h3{margin:0;line-height:1.15;letter-spacing:-.02em}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#app{max-width:1240px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:40px;align-items:start}
+@media(max-width:900px){#app{grid-template-columns:minmax(0,1fr)}#side{display:none}}
+#phone{background:var(--bg);border:1px solid var(--line);border-radius:36px;min-height:820px;position:relative;overflow:hidden;display:flex;flex-direction:column}
+@media(max-width:900px){#phone{border:0;border-radius:0;min-height:calc(100vh - 32px)}}
+.scr{flex:1;padding:24px 20px 100px;overflow-y:auto}
+#side{position:sticky;top:24px;padding-top:40px;order:2}
+#side h1{font-size:46px;font-weight:900}
+#side p{color:var(--sub);max-width:46ch}
+.steps{display:grid;gap:10px;margin-top:28px}
+.steps div{display:flex;gap:14px;align-items:center;padding:14px 18px;background:var(--card);border-radius:16px;font-weight:700}
+.steps b{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none}
+.note{font-size:13px;color:var(--sub);margin-top:18px}
+</style>
+<div id="app">
+<aside id="side">
+  <h1>모두의 캘린더</h1>
+  <p style="font-size:20px;font-weight:700;color:var(--ink);margin:8px 0 12px">나에게 맞는 시간의 모양</p>
+  <p>테스트로 시작해, 내 방식대로 꾸미고, 리캡으로 돌아오는 캘린더입니다. 왼쪽 화면에서 처음부터 끝까지 직접 눌러 보세요.</p>
+  <div class="steps">
+    <div><b style="background:#D9653B">1</b>계획 스타일 테스트 5문항</div>
+    <div><b style="background:#3F7D5C">2</b>유형별 추천 템플릿으로 시작</div>
+    <div><b style="background:#3E5FA8">3</b>일정 관리와 꾸미기, 위젯 미리보기</div>
+    <div><b style="background:#B8862F">4</b>주간·월간 리캡</div>
+  </div>
+  <p class="note">프로토타입입니다. 처음 들어 있는 일정은 시연용 샘플이며, 입력한 내용은 이 브라우저에만 저장됩니다.</p>
+  <button style="margin-top:14px" id="reset">처음부터 다시 하기</button>
+</aside>
+
+<main id="phone">
+
+<style>
+#welcome{display:flex;flex-direction:column;justify-content:space-between}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:26px 0}
+.tile{border-radius:22px;height:150px;padding:18px;color:#fff;font-weight:900;font-size:18px}
+.tile i{display:block;height:12px;border-radius:4px;background:#ffffff70;margin-top:10px}
+#welcome h2{font-size:40px;font-weight:900}
+</style>
+<section class="scr" id="welcome">
+  <div>
+    <p style="color:var(--k);font-weight:700;margin:0 0 8px">누구나 같은 하루를 보내지만</p>
+    <h2>시간을 관리하는 방식은 모두 달라요</h2>
+    <div class="tiles">
+      <div class="tile" style="background:#D9653B">타임블로커<i></i><i style="background:#fff;height:22px"></i><i></i></div>
+      <div class="tile" style="background:#3F7D5C">체크리스트형<i style="width:80%"></i><i style="width:60%"></i><i style="width:90%"></i></div>
+      <div class="tile" style="background:#3E5FA8">빅픽처형<i></i><i></i><i></i></div>
+      <div class="tile" style="background:#B8862F">루틴메이커<i style="width:40%"></i><i style="width:70%"></i><i style="width:40%"></i></div>
+    </div>
+    <p style="color:var(--sub);margin:0">질문 5개에 답하면 나에게 맞는 캘린더를 바로 만들어 드려요.</p>
+  </div>
+  <div style="display:grid;gap:10px;margin-top:24px">
+    <button class="pri" id="goQuiz" style="min-height:56px;font-size:18px">나의 캘린더 유형 테스트</button>
+    <button id="skipQuiz">테스트 건너뛰고 템플릿 고르기</button>
+  </div>
+</section>
+
+<style>
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-bottom:28px}
+.bar i{display:block;height:100%;background:var(--k);transition:width .3s}
+.opt{display:block;width:100%;text-align:left;margin-bottom:10px;min-height:60px;border:2px solid var(--line);font-weight:500;font-size:17px}
+.opt:hover{border-color:var(--k)}
+</style>
+<section class="scr hide" id="quiz">
+  <div class="bar"><i id="qbar"></i></div>
+  <p id="qnum" style="color:var(--sub);margin:0 0 6px;font-weight:700"></p>
+  <h2 id="qtext" style="font-size:28px;font-weight:900;margin-bottom:24px"></h2>
+  <div id="qopts"></div>
+  <button id="qback" style="background:none;color:var(--sub)">이전 질문</button>
+</section>
+
+<style>
+.badge{display:inline-block;padding:6px 14px;border-radius:999px;color:#fff;font-weight:700;font-size:14px}
+.why{background:var(--card);border-radius:18px;padding:16px 18px;margin:18px 0}
+.why li{margin:4px 0}
+.prev{border-radius:20px;background:var(--card);padding:16px;border:2px solid var(--k)}
+</style>
+<section class="scr hide" id="result">
+  <span class="badge" id="rBadge">나의 유형</span>
+  <h2 id="rTitle" style="font-size:34px;font-weight:900;margin:12px 0 8px"></h2>
+  <p id="rDesc" style="color:var(--sub);margin:0"></p>
+  <div class="why"><b>이렇게 답했어요</b><ul id="rWhy" style="margin:6px 0 0;padding-left:18px;color:var(--sub)"></ul></div>
+  <p style="font-weight:700;margin:0 0 8px">추천 템플릿 미리보기</p>
+  <div class="prev" id="rPrev"></div>
+  <div style="display:grid;gap:10px;margin-top:20px">
+    <button class="pri" id="rStart" style="min-height:56px;font-size:18px">이 템플릿으로 시작</button>
+    <button id="rOther">다른 템플릿 보기</button>
+  </div>
+  <p class="note">테스트 결과는 첫 설정을 돕는 추천일 뿐, 성격 진단이 아니에요.</p>
+</section>
+
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:14px}
+.top h2{font-size:24px;font-weight:900}
+.seg{display:flex;gap:4px;background:var(--card);padding:4px;border-radius:16px;margin-bottom:14px;overflow-x:auto}
+.seg button{flex:1;min-height:40px;padding:0 10px;font-size:14px;background:none;white-space:nowrap}
+.seg button.on{background:var(--k);color:#fff}
+.nav{display:flex;gap:6px}.nav button{padding:0 12px;min-height:40px}
+.tl{position:relative;background:var(--card);border-radius:18px;overflow:hidden}
+.tl .row{display:flex;border-top:1px solid var(--line);font-size:12px;color:var(--sub)}
+.tl .row span{width:46px;padding:2px 6px;flex:none}
+.ev{position:absolute;left:52px;right:8px;border-radius:10px;padding:4px 10px;color:#fff;font-size:13px;font-weight:700;overflow:hidden;cursor:pointer;line-height:1.3}
+.ev small{font-weight:400;opacity:.9;display:block}
+.blk{background:var(--card);border-radius:18px;padding:14px 16px;margin-top:12px}
+.blk h3{font-size:15px;margin-bottom:6px}
+.todo{display:flex;align-items:center;gap:10px;min-height:40px}
+.todo input{width:22px;height:22px;accent-color:var(--k)}
+.todo.done span{text-decoration:line-through;color:var(--sub)}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.wk .d{background:var(--card);border-radius:12px;padding:6px 4px;min-height:260px;font-size:11px}
+.wk .d b{display:block;text-align:center;font-size:13px;margin-bottom:4px}
+.chip{border-radius:6px;padding:2px 4px;color:#fff;margin-bottom:3px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mo{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;font-size:11px}
+.mo .h{text-align:center;color:var(--sub);font-weight:700;padding:4px 0}
+.mo .c{background:var(--card);border-radius:10px;min-height:72px;padding:4px;cursor:pointer}
+.mo .c.out{opacity:.35}.mo .c.today{outline:2px solid var(--k)}
+.mo .c .dot{display:block;border-radius:4px;color:#fff;padding:0 3px;margin-top:2px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tt{display:grid;grid-template-columns:40px repeat(5,minmax(0,1fr));gap:3px;font-size:12px}
+.tt div{background:var(--card);border-radius:8px;min-height:40px;padding:4px;display:flex;align-items:center;justify-content:center;text-align:center}
+.tt .lab{background:none;color:var(--sub)}
+.fab{position:absolute;right:20px;bottom:92px;width:60px;height:60px;border-radius:50%;font-size:30px;padding:0;box-shadow:0 6px 18px #0003}
+</style>
+<section class="scr hide" id="cal">
+  <div class="top"><h2 id="calTitle"></h2><div class="nav"><button id="prev" aria-label="이전">‹</button><button id="today">오늘</button><button id="next" aria-label="다음">›</button></div></div>
+  <div class="seg" id="views"></div>
+  <div id="calBody"></div>
+  <p class="note">처음 보이는 일정은 시연용 샘플이에요.</p>
+</section>
+
+<style>
+.tpl{display:flex;gap:14px;align-items:center;background:var(--card);border-radius:18px;padding:14px;margin-bottom:10px;border:2px solid transparent;width:100%;text-align:left;min-height:84px}
+.tpl.on{border-color:var(--k)}
+.tpl .ic{width:56px;height:56px;border-radius:14px;flex:none;display:grid;place-items:center;color:#fff;font-weight:900}
+.tpl p{margin:2px 0 0;font-weight:400;color:var(--sub);font-size:14px}
+</style>
+<section class="scr hide" id="tpls">
+  <h2 style="font-size:24px;font-weight:900;margin-bottom:6px">템플릿</h2>
+  <p style="color:var(--sub);margin:0 0 16px">템플릿을 바꿔도 일정은 그대로예요. 보는 방식만 바뀝니다.</p>
+  <div id="tplList"></div>
+</section>
+
+<style>
+.fld{background:var(--card);border-radius:18px;padding:14px 16px;margin-bottom:10px}
+.fld label{display:block;font-weight:700;margin-bottom:8px}
+.sw{display:flex;gap:10px;flex-wrap:wrap}
+.sw button{width:44px;height:44px;border-radius:50%;padding:0}
+.sw button.on{outline:3px solid var(--ink);outline-offset:2px}
+.pills{display:flex;gap:6px;flex-wrap:wrap}
+.pills button{min-height:40px;padding:0 14px;background:var(--bg);font-size:14px}
+.pills button.on{background:var(--k);color:#fff}
+.wid{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;background:linear-gradient(160deg,#6b7fa8,#c99a7a);border-radius:22px;padding:18px}
+.w1{width:150px;height:150px;border-radius:24px;background:#fffffff0;color:#22201C;padding:14px;font-size:12px}
+.w2{width:210px;height:150px;border-radius:24px;background:var(--k);color:#fff;padding:14px;font-size:12px}
+.w1 b,.w2 b{display:block;font-size:13px;margin-bottom:6px}
+.mini{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;font-size:10px;text-align:center}
+</style>
+<section class="scr hide" id="studio">
+  <h2 style="font-size:24px;font-weight:900;margin-bottom:16px">꾸미기</h2>
+  <div class="fld"><label>강조색</label><div class="sw" id="swatch"></div></div>
+  <div class="fld"><label>시간 눈금</label><div class="pills" id="steps"></div></div>
+  <div class="fld"><label>표시 영역 (데일리)</label><div class="pills" id="secs"></div></div>
+  <div class="fld"><label>주 시작 요일</label><div class="pills" id="wstart"></div></div>
+  <div class="fld"><label>글자 크기</label><div class="pills" id="fsz"></div></div>
+  <div class="fld"><label>홈 화면 위젯 미리보기</label><div class="wid" id="widget"></div><p class="note" style="margin-top:8px">실제 위젯은 앱 버전에서 제공 예정이에요.</p></div>
+</section>
+
+<style>
+.rtabs{display:flex;gap:6px;margin-bottom:14px}
+.rtabs button{flex:1}.rtabs button.on{background:var(--dark);color:#fff}
+.deck{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}
+.rc{flex:0 0 88%;scroll-snap-align:center;background:var(--dark);color:#F7F4EE;border-radius:26px;padding:26px 22px;min-height:340px;display:flex;flex-direction:column}
+.rc .k{font-size:13px;color:#F2A07D;font-weight:700}
+.rc .v{font-size:52px;font-weight:900;line-height:1.05;margin:auto 0 6px;color:#fff}
+.rc p{margin:0;color:#CFC8BC}
+.hb{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:14px}
+.hb i{height:14px;border-radius:7px;background:#F2A07D}
+.rnav{display:flex;justify-content:space-between;margin:10px 0}
+textarea{width:100%;min-height:80px;border-radius:14px;border:1px solid var(--line);background:var(--card);padding:12px;font:inherit;font-size:16px;color:inherit}
+</style>
+<section class="scr hide" id="recap">
+  <h2 style="font-size:24px;font-weight:900;margin-bottom:14px">리캡</h2>
+  <div class="rtabs"><button data-p="week" class="on">이번 주</button><button data-p="month">이번 달</button></div>
+  <div class="deck" id="deck"></div>
+  <div class="rnav"><button id="rp">‹ 이전 카드</button><button id="rn">다음 카드 ›</button></div>
+  <div class="fld"><label for="memo">한 줄 회고</label><textarea id="memo" placeholder="다음엔 무엇을 바꿔 볼까요?"></textarea></div>
+  <p class="note">리캡은 등록한 계획과 완료 표시를 기준으로 계산해요. 실제로 쓴 시간이 아니라 계획한 시간이에요.</p>
+</section>
+
+<style>
+#tabbar{position:absolute;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 8px 10px}
+#tabbar button{flex:1;background:none;font-size:13px;color:var(--sub);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px}
+#tabbar button.on{color:var(--k)}
+#tabbar svg{width:22px;height:22px}
+#sheet{position:absolute;inset:0;background:#0006;display:flex;align-items:flex-end;z-index:5}
+#sheet form{background:var(--bg);width:100%;border-radius:26px 26px 0 0;padding:22px 20px 28px;display:grid;gap:10px}
+#sheet input,#sheet select{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 12px;font-size:16px;width:100%}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+</style>
+<nav id="tabbar" class="hide">
+  <button data-t="cal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>캘린더</button>
+  <button data-t="tpls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>템플릿</button>
+  <button data-t="studio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 0 0 18c1 0 2-1 1-2s0-3 2-3h2a4 4 0 0 0 4-4c0-5-4-9-9-9z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16.5" cy="11" r="1.2"/></svg>꾸미기</button>
+  <button data-t="recap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>리캡</button>
+</nav>
+<button class="fab pri hide" id="fab" aria-label="일정 추가">+</button>
+<div id="sheet" class="hide">
+  <form id="evForm">
+    <h3 style="font-size:20px">새로 추가</h3>
+    <div class="pills" id="kind"><button type="button" data-k="ev" class="on">일정</button><button type="button" data-k="td">할 일</button></div>
+    <input id="fTitle" placeholder="제목" required>
+    <input id="fDate" type="date" required>
+    <div class="two" id="fTimes"><input id="fStart" type="time" value="10:00"><input id="fEnd" type="time" value="11:00"></div>
+    <select id="fCat"></select>
+    <div class="two"><button type="button" id="fCancel">취소</button><button class="pri">저장</button></div>
+  </form>
+</div>
+</main>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ds=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const tm=s=>{const[h,m]=s.split(':').map(Number);return h*60+m};
+const DOW=['일','월','화','수','목','금','토'];
+
+const TYPES={
+ tb:{name:'타임블로커',color:'#D9653B',view:'daily',desc:'시간을 나눠 하루를 설계하는 사람. 15분 단위 시간축 플래너로 시작해요.'},
+ cl:{name:'체크리스트형',color:'#3F7D5C',view:'weekly',desc:'할 일을 하나씩 지워 가는 사람. 할 일 중심 위클리로 시작해요.'},
+ bp:{name:'빅픽처형',color:'#3E5FA8',view:'monthly',desc:'큰 흐름과 중요한 날짜를 보는 사람. 월간 달력으로 시작해요.'},
+ rm:{name:'루틴메이커',color:'#B8862F',view:'season',desc:'반복되는 생활 리듬을 지키는 사람. 방학·학기 시간표로 시작해요.'}};
+const ORDER=['tb','cl','bp','rm'];
+const QS=[
+ ['오늘의 계획을 어떻게 세우나요?',['시간을 나눠 계획해요','순서대로 할 일을 정리해요','중요한 날짜만 기억해요','매일 비슷한 루틴을 따라요']],
+ ['가장 자주 확인하고 싶은 범위는?',['오늘의 시간대','오늘과 이번 주','이번 달','매일 반복되는 시간표']],
+ ['일정의 시작·종료 시간이 중요한가요?',['매우 중요해요','대략이면 충분해요','날짜만 있어도 돼요','고정 시간표가 중요해요']],
+ ['일정 관리에서 제일 중요한 것은?',['시간 배분','할 일 완료','큰 흐름 파악','반복 패턴 유지']],
+ ['이상적인 캘린더 화면은?',['시간축','체크리스트','날짜 격자','시간표']]];
+const VIEWS=[['daily','데일리'],['weekly','위클리'],['monthly','먼슬리'],['season','방학 시간표']];
+const TPLS=[
+ ['daily','데일리 타임블록','세로 시간축에 분 단위 블록, 할 일과 메모','#D9653B','D'],
+ ['weekly','위클리','7일을 한눈에, 일정과 할 일 비교','#3F7D5C','W'],
+ ['monthly','먼슬리','날짜 격자에 약속과 마감','#3E5FA8','M'],
+ ['season','방학 시간표','기간 안에서 요일별로 반복되는 시간표','#B8862F','S']];
+const CATS=[['study','학업','#3E5FA8'],['work','업무','#D9653B'],['health','건강','#3F7D5C'],['hobby','취미','#B8862F'],['meet','약속','#9B5FA8']];
+const cat=id=>CATS.find(c=>c[0]===id)||CATS[0];
+const COLORS=['#D9653B','#3F7D5C','#3E5FA8','#B8862F','#9B5FA8','#22201C'];
+
+const KEY='modu-cal-v1';
+function sample(){
+ const t=new Date(),mon=add(t,-((t.getDay()+6)%7)),ev=[],td=[];let id=1;
+ const E=(o,title,c,s,e)=>ev.push({id:id++,title,cat:c,date:ds(add(mon,o)),start:s,end:e});
+ E(0,'전공 수업','study','09:00','10:30');E(0,'팀플 회의','work','14:00','15:00');E(1,'헬스','health','07:00','08:00');
+ E(1,'과제 작업','study','19:00','21:30');E(2,'전공 수업','study','09:00','10:30');E(2,'카페 알바','work','13:00','17:00');
+ E(2,'친구 저녁','meet','18:30','20:00');E(2,'독서','hobby','21:00','22:00');E(3,'헬스','health','07:00','08:00');
+ E(3,'스터디','study','20:00','22:00');E(4,'발표 준비','work','10:00','12:00');E(5,'전시 보러 가기','hobby','14:00','17:00');
+ E(9,'중간 발표','work','13:00','14:00');E(16,'동아리 모임','meet','19:00','21:00');
+ [['과제 제출',1,1],['장보기',2,1],['메일 답장',3,0],['발표 자료',4,1],['책 반납',5,0],['방 청소',6,1]].forEach(([title,o,done])=>td.push({id:id++,title,date:ds(add(mon,o)),done:!!done,cat:'study'}));
+ return{ev,td,nid:id,
+  rules:[{title:'기상 루틴',days:[1,2,3,4,5],start:'07:00',end:'07:30',cat:'health'},{title:'운동',days:[1,3,5],start:'10:00',end:'11:30',cat:'health'},{title:'토익 공부',days:[2,4],start:'10:00',end:'12:00',cat:'study'},{title:'코딩 공부',days:[1,2,3,4,5],start:'14:00',end:'16:00',cat:'study'}],
+  season:{from:ds(add(t,-7)),to:ds(add(t,50))}};
+}
+let S={stage:'welcome',type:null,answers:[],view:'daily',cur:ds(new Date()),accent:'#D9653B',step:15,secs:{todo:true,memo:true},wstart:1,fs:1,memo:{},data:sample()};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.data)S={...S,...s}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+function inSeason(d){const s=S.data.season;return ds(d)>=s.from&&ds(d)<=s.to}
+function eventsOn(d){
+ const k=ds(d),out=S.data.ev.filter(e=>e.date===k);
+ if(inSeason(d))S.data.rules.forEach((r,i)=>{if(r.days.includes(d.getDay()))out.push({id:'r'+i+k,title:r.title,cat:r.cat,date:k,start:r.start,end:r.end,rule:1})});
+ return out.sort((a,b)=>a.start.localeCompare(b.start));
+}
+function show(id){
+ ['welcome','quiz','result','cal','tpls','studio','recap'].forEach(s=>$('#'+s).classList.toggle('hide',s!==id));
+ const inApp=['cal','tpls','studio','recap'].includes(id);
+ $('#tabbar').classList.toggle('hide',!inApp);$('#fab').classList.toggle('hide',id!=='cal');
+ $$('#tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.t===id));
+ S.stage=id;save();
+ ({quiz:rQuiz,result:rResult,cal:rCal,tpls:rTpls,studio:rStudio,recap:rRecap}[id]||(()=>{}))();
+ $('#phone .scr:not(.hide)')?.scrollTo(0,0);
+}
+function theme(){const r=document.documentElement.style;r.setProperty('--k',S.accent);r.setProperty('--fs',S.fs)}
+
+/* quiz */
+function rQuiz(){
+ const i=S.answers.length;if(i>=QS.length)return finish();
+ $('#qbar').style.width=(i/QS.length*100)+'%';$('#qnum').textContent=`질문 ${i+1} / ${QS.length}`;
+ $('#qtext').textContent=QS[i][0];
+ $('#qopts').innerHTML=QS[i][1].map((o,j)=>`<button class="opt" data-j="${j}">${esc(o)}</button>`).join('');
+ $('#qback').style.visibility=i?'visible':'hidden';
+}
+function finish(){
+ const sc=[0,0,0,0];S.answers.forEach(a=>sc[a]++);const max=Math.max(...sc);
+ S.type=ORDER[sc.indexOf(max)];S.accent=TYPES[S.type].color;S.view=TYPES[S.type].view;S.step=S.type==='tb'?15:30;theme();show('result');
+}
+function preview(v){
+ const d=new Date(),k=ds(d);
+ if(v==='daily')return`<b>오늘 · 15분 단위</b>`+eventsOn(d).slice(0,3).map(e=>`<div style="display:flex;gap:8px;margin-top:8px"><span style="color:var(--sub);width:44px">${e.start}</span><span class="chip" style="background:${cat(e.cat)[2]};flex:1">${esc(e.title)}</span></div>`).join('');
+ if(v==='weekly')return`<b>이번 주 할 일</b>`+S.data.td.slice(0,4).map(t=>`<div class="todo ${t.done?'done':''}"><input type="checkbox" disabled ${t.done?'checked':''}><span>${esc(t.title)}</span></div>`).join('');
+ if(v==='monthly'){let h='<b>이번 달</b><div class="mini" style="margin-top:8px">';for(let i=1;i<=28;i++)h+=`<span style="padding:4px 0;border-radius:6px;${[3,9,16,22].includes(i)?'background:var(--k);color:#fff':''}">${i}</span>`;return h+'</div>'}
+ return`<b>방학 시간표</b><div class="tt" style="margin-top:8px"><div class="lab"></div>${'월화수목금'.split('').map(x=>`<div class="lab">${x}</div>`).join('')}<div class="lab">10시</div><div style="background:#3F7D5C;color:#fff">운동</div><div style="background:#3E5FA8;color:#fff">토익</div><div style="background:#3F7D5C;color:#fff">운동</div><div style="background:#3E5FA8;color:#fff">토익</div><div style="background:#3F7D5C;color:#fff">운동</div></div>`;
+}
+function rResult(){
+ const t=TYPES[S.type];$('#rBadge').style.background=t.color;$('#rTitle').textContent=`당신은 ${t.name}이에요`;$('#rDesc').textContent=t.desc;
+ $('#rWhy').innerHTML=S.answers.map((a,i)=>`<li>${esc(QS[i][1][a])}</li>`).join('');
+ $('#rPrev').innerHTML=preview(t.view);
+}
+
+/* calendar */
+function title(){
+ const d=pd(S.cur);
+ if(S.view==='daily')return`${d.getMonth()+1}월 ${d.getDate()}일 (${DOW[d.getDay()]})`;
+ if(S.view==='weekly'){const s=wkStart(d);return`${s.getMonth()+1}월 ${s.getDate()}일 주`}
+ return`${d.getFullYear()}년 ${d.getMonth()+1}월`;
+}
+const wkStart=d=>add(d,-((d.getDay()-S.wstart+7)%7));
+function rCal(){
+ $('#views').innerHTML=VIEWS.map(([k,n])=>`<button data-v="${k}" class="${S.view===k?'on':''}">${n}</button>`).join('');
+ $('#calTitle').textContent=S.view==='season'?'방학 시간표':title();
+ $('.nav').style.visibility=S.view==='season'?'hidden':'visible';
+ $('#calBody').innerHTML=({daily,weekly,monthly,season})[S.view]();
+}
+function daily(){
+ const d=pd(S.cur),evs=eventsOn(d),from=7*60,to=23*60,px=S.step<=10?2:S.step<=15?1.4:S.step<=30?1:.8;
+ let h=`<div class="tl" style="height:${(to-from)*px}px">`;
+ for(let m=from;m<to;m+=S.step)h+=`<div class="row" style="height:${S.step*px}px"><span>${m%60===0?pad(m/60)+':00':''}</span></div>`;
+ const ends=[];evs.forEach(e=>{let l=ends.findIndex(x=>x<=tm(e.start));if(l<0)l=ends.length;ends[l]=tm(e.end);e.lane=l});const L=Math.max(ends.length,1);
+ evs.forEach(e=>{const s=Math.max(tm(e.start),from),en=Math.min(tm(e.end),to);if(en<=from)return;
+  h+=`<div class="ev" data-id="${e.id}" style="top:${(s-from)*px}px;height:${Math.max((en-s)*px-2,20)}px;left:calc(52px + (100% - 60px)*${e.lane}/${L});right:auto;width:calc((100% - 60px)/${L} - 4px);background:${cat(e.cat)[2]}">${esc(e.title)}<small>${e.start}–${e.end}${e.rule?' · 반복':''}</small></div>`});
+ h+='</div>';
+ const tds=S.data.td.filter(t=>t.date===S.cur);
+ if(S.secs.todo)h+=`<div class="blk"><h3>할 일</h3>${tds.length?tds.map(t=>`<label class="todo ${t.done?'done':''}"><input type="checkbox" data-td="${t.id}" ${t.done?'checked':''}><span>${esc(t.title)}</span></label>`).join(''):'<p class="note" style="margin:0">오늘 할 일이 없어요. + 버튼으로 추가해 보세요.</p>'}</div>`;
+ if(S.secs.memo)h+=`<div class="blk"><h3>메모</h3><textarea data-memo="${S.cur}" placeholder="오늘의 메모">${esc(S.memo[S.cur]||'')}</textarea></div>`;
+ return h;
+}
+function weekly(){
+ const s=wkStart(pd(S.cur)),tk=ds(new Date());let h='<div class="wk">';
+ for(let i=0;i<7;i++){const d=add(s,i),k=ds(d);
+  h+=`<div class="d" data-day="${k}" style="${k===tk?'outline:2px solid var(--k)':''}"><b>${DOW[d.getDay()]} ${d.getDate()}</b>`+eventsOn(d).map(e=>`<div class="chip" style="background:${cat(e.cat)[2]}" title="${esc(e.title)}">${esc(e.title)}</div>`).join('')+
+  S.data.td.filter(t=>t.date===k).map(t=>`<div style="color:var(--sub);${t.done?'text-decoration:line-through':''}">☐ ${esc(t.title)}</div>`).join('')+'</div>'}
+ return h+'</div>';
+}
+function monthly(){
+ const d=pd(S.cur),f=new Date(d.getFullYear(),d.getMonth(),1),s=wkStart(f),tk=ds(new Date());
+ let h='<div class="mo">'+[0,1,2,3,4,5,6].map(i=>`<div class="h">${DOW[(S.wstart+i)%7]}</div>`).join('');
+ for(let i=0;i<42;i++){const x=add(s,i),k=ds(x),ev=S.data.ev.filter(e=>e.date===k);
+  h+=`<div class="c ${x.getMonth()!==d.getMonth()?'out':''} ${k===tk?'today':''}" data-day="${k}">${x.getDate()}${ev.slice(0,2).map(e=>`<span class="dot" style="background:${cat(e.cat)[2]}">${esc(e.title)}</span>`).join('')}${ev.length>2?`<span style="color:var(--sub)">+${ev.length-2}</span>`:''}</div>`}
+ return h+'</div><p class="note">날짜를 누르면 그날의 데일리로 이동해요. 반복 시간표는 데일리·위클리에서 보여요.</p>';
+}
+function season(){
+ const r=S.data.rules,s=S.data.season,slots=[...new Set(r.map(x=>x.start))].sort();
+ let h=`<div class="blk" style="margin:0 0 12px"><b>기간</b> ${s.from.slice(5).replace('-','/')} ~ ${s.to.slice(5).replace('-','/')}<p class="note" style="margin:4px 0 0">이 기간 안에서만 아래 시간표가 매주 반복돼요.</p></div><div class="tt"><div class="lab"></div>${'월화수목금'.split('').map(x=>`<div class="lab">${x}</div>`).join('')}`;
+ slots.forEach(t=>{h+=`<div class="lab">${t}</div>`;for(let dw=1;dw<=5;dw++){const x=r.find(q=>q.start===t&&q.days.includes(dw));h+=x?`<div style="background:${cat(x.cat)[2]};color:#fff;font-weight:700">${esc(x.title)}</div>`:'<div></div>'}});
+ h+='</div><div class="blk"><h3>반복 규칙</h3>'+r.map(x=>`<div style="display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)"><span>${esc(x.title)}</span><span style="color:var(--sub)">${x.days.map(n=>DOW[n]).join('·')} ${x.start}–${x.end}</span></div>`).join('')+'</div>';
+ return h;
+}
+
+/* templates */
+function rTpls(){$('#tplList').innerHTML=TPLS.map(([k,n,d,c,ic])=>`<button class="tpl ${S.view===k?'on':''}" data-tpl="${k}"><span class="ic" style="background:${c}">${ic}</span><span><b>${n}</b><p>${d}</p></span></button>`).join('')}
+
+/* studio */
+function rStudio(){
+ $('#swatch').innerHTML=COLORS.map(c=>`<button data-c="${c}" class="${S.accent===c?'on':''}" style="background:${c}" aria-label="색 ${c}"></button>`).join('');
+ const P=(el,arr,cur,attr)=>$(el).innerHTML=arr.map(([v,n])=>`<button data-${attr}="${v}" class="${cur(v)?'on':''}">${n}</button>`).join('');
+ P('#steps',[[5,'5분'],[10,'10분'],[15,'15분'],[30,'30분'],[60,'60분']],v=>S.step===v,'st');
+ P('#secs',[['todo','할 일'],['memo','메모']],v=>S.secs[v],'sec');
+ P('#wstart',[[1,'월요일'],[0,'일요일']],v=>S.wstart===v,'ws');
+ P('#fsz',[[.9,'작게'],[1,'보통'],[1.12,'크게']],v=>S.fs===v,'fs');
+ const d=new Date(),ev=eventsOn(d),td=S.data.td.filter(t=>t.date===ds(d));
+ $('#widget').innerHTML=`<div class="w1"><b>오늘 ${d.getMonth()+1}/${d.getDate()}</b>${ev.slice(0,4).map(e=>`<div style="display:flex;gap:6px;margin:3px 0"><i style="width:4px;border-radius:2px;background:${cat(e.cat)[2]}"></i>${e.start} ${esc(e.title)}</div>`).join('')||'일정 없음'}</div>
+ <div class="w2"><b>${d.getMonth()+1}월</b><div class="mini">${DOW.map(x=>`<span style="opacity:.7">${x}</span>`).join('')}${Array.from({length:28},(_,i)=>`<span style="${i+1===d.getDate()?'background:#fff;color:var(--k);border-radius:6px;font-weight:900':''}">${i+1}</span>`).join('')}</div></div>
+ <div class="w1" style="width:150px"><b>할 일 ${td.filter(t=>t.done).length}/${td.length}</b>${td.slice(0,4).map(t=>`<div style="margin:3px 0;${t.done?'text-decoration:line-through;opacity:.5':''}">☐ ${esc(t.title)}</div>`).join('')||'할 일 없음'}</div>`;
+}
+
+/* recap */
+let period='week';
+function rRecap(){
+ const t=new Date();let s,e,label;
+ if(period==='week'){s=wkStart(t);e=add(s,6);label='이번 주'}else{s=new Date(t.getFullYear(),t.getMonth(),1);e=new Date(t.getFullYear(),t.getMonth()+1,0);label=`${t.getMonth()+1}월`}
+ const days=[];for(let d=new Date(s);d<=e;d=add(d,1))days.push(new Date(d));
+ const evs=days.flatMap(d=>eventsOn(d)),tds=S.data.td.filter(x=>x.date>=ds(s)&&x.date<=ds(e));
+ if(!evs.length&&!tds.length){$('#deck').innerHTML='<div class="rc"><span class="k">데이터 부족</span><p style="margin:auto 0">아직 기록이 충분하지 않아요. 일정을 몇 개 더 추가해 보세요.</p></div>';return}
+ const mins=evs.reduce((a,x)=>a+tm(x.end)-tm(x.start),0);
+ const byDow=Array(7).fill(0);evs.forEach(x=>byDow[pd(x.date).getDay()]++);const bd=byDow.indexOf(Math.max(...byDow));
+ const band=[['아침',5,12],['오후',12,18],['저녁',18,24]].map(([n,a,b])=>[n,evs.reduce((s2,x)=>{const st=tm(x.start)/60;return s2+(st>=a&&st<b?tm(x.end)-tm(x.start):0)},0)]);const bb=band.reduce((a,b)=>b[1]>a[1]?b:a);
+ const bc={};evs.forEach(x=>bc[x.cat]=(bc[x.cat]||0)+tm(x.end)-tm(x.start));const cats=Object.entries(bc).sort((a,b)=>b[1]-a[1]);const top=cats[0]?cat(cats[0][0])[1]:'-';
+ const done=tds.filter(x=>x.done).length,rate=tds.length?Math.round(done/tds.length*100):null;
+ const me=rate!==null&&rate>=75?(bb[0]==='아침'?'루틴메이커':'체크리스트형'):mins/days.length>240?'타임블로커':'빅픽처형';
+ const C=[
+  [`${label}의 기록`,`${evs.length}개`,`일정 ${evs.length}개 · 할 일 ${tds.length}개를 남겼어요.`],
+  ['계획한 시간',`${Math.round(mins/60)}시간`,`등록 일정의 계획 시간 합계예요. 가장 많이 계획한 분야는 ${top}.`],
+  ['가장 바빴던 날',`${DOW[bd]}요일`,`일정이 ${byDow[bd]}개 몰려 있었어요.`],
+  ['가장 많이 쓴 시간대',bb[0],band.map(([n,v])=>{const w=Math.round(v/Math.max(...band.map(b=>b[1]),1)*100);return`<div class="hb"><span style="width:34px">${n}</span><i style="width:${w}%"></i><span>${Math.round(v/60)}h</span></div>`}).join('')],
+  ['지킨 할 일 비율',rate===null?'-':rate+'%',rate===null?'예정된 할 일이 없어요.':`할 일 ${tds.length}개 중 ${done}개를 완료했어요.`],
+  [`${label}의 나`,me,'이번 기록으로 보면 이런 모습이었어요. 다음 계획에 참고해 보세요.']];
+ $('#deck').innerHTML=C.map(([k,v,p],i)=>`<div class="rc"><span class="k">${i+1} / ${C.length} · ${k}</span><div class="v">${esc(v)}</div><div>${p.startsWith('<')?p:`<p>${esc(p)}</p>`}</div></div>`).join('');
+ $('#deck').scrollTo(0,0);
+ $('#memo').value=S.memo['recap-'+period]||'';
+}
+
+/* events */
+document.addEventListener('click',ev=>{
+ const b=ev.target.closest('button,[data-day],.ev');if(!b)return;const D=b.dataset;
+ if(b.id==='goQuiz'){S.answers=[];show('quiz')}
+ else if(b.id==='skipQuiz'||b.id==='rOther')show('tpls');
+ else if(D.j!==undefined){S.answers.push(+D.j);rQuiz()}
+ else if(b.id==='qback'){S.answers.pop();rQuiz()}
+ else if(b.id==='rStart')show('cal');
+ else if(D.t)show(D.t);
+ else if(D.v){S.view=D.v;save();rCal()}
+ else if(b.id==='prev'||b.id==='next'){const n=b.id==='prev'?-1:1,d=pd(S.cur);S.cur=ds(S.view==='daily'?add(d,n):S.view==='weekly'?add(d,7*n):new Date(d.getFullYear(),d.getMonth()+n,1));save();rCal()}
+ else if(b.id==='today'){S.cur=ds(new Date());save();rCal()}
+ else if(D.day){S.cur=D.day;S.view='daily';save();rCal()}
+ else if(D.tpl){S.view=D.tpl;if(!S.type)S.type=ORDER[TPLS.findIndex(x=>x[0]===D.tpl)];save();show('cal')}
+ else if(D.c){S.accent=D.c;theme();save();rStudio()}
+ else if(D.st){S.step=+D.st;save();rStudio()}
+ else if(D.sec){S.secs[D.sec]=!S.secs[D.sec];save();rStudio()}
+ else if(D.ws){S.wstart=+D.ws;save();rStudio()}
+ else if(D.fs){S.fs=+D.fs;theme();save();rStudio()}
+ else if(D.p){period=D.p;$$('.rtabs button').forEach(x=>x.classList.toggle('on',x===b));rRecap()}
+ else if(b.id==='rp'||b.id==='rn'){const dk=$('#deck');dk.scrollBy({left:(b.id==='rp'?-1:1)*dk.clientWidth*.9,behavior:'smooth'})}
+ else if(b.id==='fab'){$('#fDate').value=S.cur;$('#fTitle').value='';$('#sheet').classList.remove('hide');$('#fTitle').focus()}
+ else if(b.id==='fCancel')$('#sheet').classList.add('hide');
+ else if(D.k){$$('#kind button').forEach(x=>x.classList.toggle('on',x===b));$('#fTimes').classList.toggle('hide',D.k==='td')}
+ else if(b.classList.contains('ev')&&!String(D.id).startsWith('r')){const e=S.data.ev.find(x=>x.id==D.id);if(e)openDel(e)}
+ else if(b.id==='reset'){try{localStorage.removeItem(KEY)}catch(e){}location.reload()}
+});
+function openDel(e){
+ const f=$('#evForm');$('#sheet').classList.remove('hide');
+ const box=document.createElement('div');box.className='blk';box.style.margin='0';
+ box.innerHTML=`<b>${esc(e.title)}</b> ${e.start}–${e.end}<div class="two" style="margin-top:10px"><button type="button" id="dKeep">닫기</button><button type="button" class="pri" id="dDel">삭제</button></div>`;
+ f.classList.add('hide');$('#sheet').appendChild(box);
+ const close=()=>{box.remove();f.classList.remove('hide');$('#sheet').classList.add('hide')};
+ box.querySelector('#dKeep').onclick=close;
+ box.querySelector('#dDel').onclick=()=>{S.data.ev=S.data.ev.filter(x=>x!==e);save();close();rCal()};
+}
+document.addEventListener('change',ev=>{
+ const t=ev.target;
+ if(t.dataset.td){const x=S.data.td.find(q=>q.id==t.dataset.td);x.done=t.checked;save();rCal()}
+});
+document.addEventListener('input',ev=>{
+ const t=ev.target;
+ if(t.dataset.memo){S.memo[t.dataset.memo]=t.value;save()}
+ if(t.id==='memo'){S.memo['recap-'+period]=t.value;save()}
+});
+$('#evForm').addEventListener('submit',ev=>{
+ ev.preventDefault();const isTd=$('#kind .on').dataset.k==='td';
+ const o={id:S.data.nid++,title:$('#fTitle').value.trim(),date:$('#fDate').value,cat:$('#fCat').value};
+ if(!o.title||!o.date)return;
+ if(isTd){o.done=false;S.data.td.push(o)}else{o.start=$('#fStart').value||'09:00';o.end=$('#fEnd').value||'10:00';if(o.end<=o.start)o.end=o.start;S.data.ev.push(o)}
+ S.cur=o.date;save();$('#sheet').classList.add('hide');rCal();
+});
+$('#fCat').innerHTML=CATS.map(([k,n])=>`<option value="${k}">${n}</option>`).join('');
+
+theme();
+const st=S.stage==='quiz'&&S.answers.length>=QS.length?'result':S.stage;
+show(st==='result'&&!S.type?'welcome':st);
+}
+</script>
+</body>
+</html>
